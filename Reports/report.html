@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8"/>
+    <title>Test Report</title>
+    <link href="assets/style.css" rel="stylesheet" type="text/css"/></head>
+  <body onLoad="init()">
+    <script>/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ * You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+
+function toArray(iter) {
+    if (iter === null) {
+        return null;
+    }
+    return Array.prototype.slice.call(iter);
+}
+
+function find(selector, elem) { // eslint-disable-line no-redeclare
+    if (!elem) {
+        elem = document;
+    }
+    return elem.querySelector(selector);
+}
+
+function findAll(selector, elem) {
+    if (!elem) {
+        elem = document;
+    }
+    return toArray(elem.querySelectorAll(selector));
+}
+
+function sortColumn(elem) {
+    toggleSortStates(elem);
+    const colIndex = toArray(elem.parentNode.childNodes).indexOf(elem);
+    let key;
+    if (elem.classList.contains('result')) {
+        key = keyResult;
+    } else if (elem.classList.contains('links')) {
+        key = keyLink;
+    } else {
+        key = keyAlpha;
+    }
+    sortTable(elem, key(colIndex));
+}
+
+function showAllExtras() { // eslint-disable-line no-unused-vars
+    findAll('.col-result').forEach(showExtras);
+}
+
+function hideAllExtras() { // eslint-disable-line no-unused-vars
+    findAll('.col-result').forEach(hideExtras);
+}
+
+function showExtras(colresultElem) {
+    const extras = colresultElem.parentNode.nextElementSibling;
+    const expandcollapse = colresultElem.firstElementChild;
+    extras.classList.remove('collapsed');
+    expandcollapse.classList.remove('expander');
+    expandcollapse.classList.add('collapser');
+}
+
+function hideExtras(colresultElem) {
+    const extras = colresultElem.parentNode.nextElementSibling;
+    const expandcollapse = colresultElem.firstElementChild;
+    extras.classList.add('collapsed');
+    expandcollapse.classList.remove('collapser');
+    expandcollapse.classList.add('expander');
+}
+
+function showFilters() {
+    const filterItems = document.getElementsByClassName('filter');
+    for (let i = 0; i < filterItems.length; i++)
+        filterItems[i].hidden = false;
+}
+
+function addCollapse() {
+    // Add links for show/hide all
+    const resulttable = find('table#results-table');
+    const showhideall = document.createElement('p');
+    showhideall.innerHTML = '<a href="javascript:showAllExtras()">Show all details</a> / ' +
+                            '<a href="javascript:hideAllExtras()">Hide all details</a>';
+    resulttable.parentElement.insertBefore(showhideall, resulttable);
+
+    // Add show/hide link to each result
+    findAll('.col-result').forEach(function(elem) {
+        const collapsed = getQueryParameter('collapsed') || 'Passed';
+        const extras = elem.parentNode.nextElementSibling;
+        const expandcollapse = document.createElement('span');
+        if (extras.classList.contains('collapsed')) {
+            expandcollapse.classList.add('expander');
+        } else if (collapsed.includes(elem.innerHTML)) {
+            extras.classList.add('collapsed');
+            expandcollapse.classList.add('expander');
+        } else {
+            expandcollapse.classList.add('collapser');
+        }
+        elem.appendChild(expandcollapse);
+
+        elem.addEventListener('click', function(event) {
+            if (event.currentTarget.parentNode.nextElementSibling.classList.contains('collapsed')) {
+                showExtras(event.currentTarget);
+            } else {
+                hideExtras(event.currentTarget);
+            }
+        });
+    });
+}
+
+function getQueryParameter(name) {
+    const match = RegExp('[?&]' + name + '=([^&]*)').exec(window.location.search);
+    return match && decodeURIComponent(match[1].replace(/\+/g, ' '));
+}
+
+function init () { // eslint-disable-line no-unused-vars
+    resetSortHeaders();
+
+    addCollapse();
+
+    showFilters();
+
+    sortColumn(find('.initial-sort'));
+
+    findAll('.sortable').forEach(function(elem) {
+        elem.addEventListener('click',
+            function() {
+                sortColumn(elem);
+            }, false);
+    });
+}
+
+function sortTable(clicked, keyFunc) {
+    const rows = findAll('.results-table-row');
+    const reversed = !clicked.classList.contains('asc');
+    const sortedRows = sort(rows, keyFunc, reversed);
+    /* Whole table is removed here because browsers acts much slower
+     * when appending existing elements.
+     */
+    const thead = document.getElementById('results-table-head');
+    document.getElementById('results-table').remove();
+    const parent = document.createElement('table');
+    parent.id = 'results-table';
+    parent.appendChild(thead);
+    sortedRows.forEach(function(elem) {
+        parent.appendChild(elem);
+    });
+    document.getElementsByTagName('BODY')[0].appendChild(parent);
+}
+
+function sort(items, keyFunc, reversed) {
+    const sortArray = items.map(function(item, i) {
+        return [keyFunc(item), i];
+    });
+
+    sortArray.sort(function(a, b) {
+        const keyA = a[0];
+        const keyB = b[0];
+
+        if (keyA == keyB) return 0;
+
+        if (reversed) {
+            return keyA < keyB ? 1 : -1;
+        } else {
+            return keyA > keyB ? 1 : -1;
+        }
+    });
+
+    return sortArray.map(function(item) {
+        const index = item[1];
+        return items[index];
+    });
+}
+
+function keyAlpha(colIndex) {
+    return function(elem) {
+        return elem.childNodes[1].childNodes[colIndex].firstChild.data.toLowerCase();
+    };
+}
+
+function keyLink(colIndex) {
+    return function(elem) {
+        const dataCell = elem.childNodes[1].childNodes[colIndex].firstChild;
+        return dataCell == null ? '' : dataCell.innerText.toLowerCase();
+    };
+}
+
+function keyResult(colIndex) {
+    return function(elem) {
+        const strings = ['Error', 'Failed', 'Rerun', 'XFailed', 'XPassed',
+            'Skipped', 'Passed'];
+        return strings.indexOf(elem.childNodes[1].childNodes[colIndex].firstChild.data);
+    };
+}
+
+function resetSortHeaders() {
+    findAll('.sort-icon').forEach(function(elem) {
+        elem.parentNode.removeChild(elem);
+    });
+    findAll('.sortable').forEach(function(elem) {
+        const icon = document.createElement('div');
+        icon.className = 'sort-icon';
+        icon.textContent = 'vvv';
+        elem.insertBefore(icon, elem.firstChild);
+        elem.classList.remove('desc', 'active');
+        elem.classList.add('asc', 'inactive');
+    });
+}
+
+function toggleSortStates(elem) {
+    //if active, toggle between asc and desc
+    if (elem.classList.contains('active')) {
+        elem.classList.toggle('asc');
+        elem.classList.toggle('desc');
+    }
+
+    //if inactive, reset all other functions and add ascending active
+    if (elem.classList.contains('inactive')) {
+        resetSortHeaders();
+        elem.classList.remove('inactive');
+        elem.classList.add('active');
+    }
+}
+
+function isAllRowsHidden(value) {
+    return value.hidden == false;
+}
+
+function filterTable(elem) { // eslint-disable-line no-unused-vars
+    const outcomeAtt = 'data-test-result';
+    const outcome = elem.getAttribute(outcomeAtt);
+    const classOutcome = outcome + ' results-table-row';
+    const outcomeRows = document.getElementsByClassName(classOutcome);
+
+    for(let i = 0; i < outcomeRows.length; i++){
+        outcomeRows[i].hidden = !elem.checked;
+    }
+
+    const rows = findAll('.results-table-row').filter(isAllRowsHidden);
+    const allRowsHidden = rows.length == 0 ? true : false;
+    const notFoundMessage = document.getElementById('not-found-message');
+    notFoundMessage.hidden = !allRowsHidden;
+}
+</script>
+    <h1>report.html</h1>
+    <p>Report generated on 24-Jul-2026 at 00:18:37 by <a href="https://pypi.python.org/pypi/pytest-html">pytest-html</a> v3.1.1</p>
+    <h2>Environment</h2>
+    <table id="environment">
+      <tr>
+        <td>Module Name</td>
+        <td>Customer</td></tr>
+      <tr>
+        <td>Packages</td>
+        <td>{"pluggy": "1.5.0", "py": "1.11.0", "pytest": "7.1.3"}</td></tr>
+      <tr>
+        <td>Platform</td>
+        <td>Windows-10-10.0.19045-SP0</td></tr>
+      <tr>
+        <td>Project Name</td>
+        <td>New Commerce</td></tr>
+      <tr>
+        <td>Python</td>
+        <td>3.10.5</td></tr>
+      <tr>
+        <td>tester</td>
+        <td>Shadaab Hussain Razvi</td></tr></table>
+    <h2>Summary</h2>
+    <p>6 tests ran in 120.54 seconds. </p>
+    <p class="filter" hidden="true">(Un)check the boxes to filter the results.</p><input checked="true" class="filter" data-test-result="passed" disabled="true" hidden="true" name="filter_checkbox" onChange="filterTable(this)" type="checkbox"/><span class="passed">0 passed</span>, <input checked="true" class="filter" data-test-result="skipped" disabled="true" hidden="true" name="filter_checkbox" onChange="filterTable(this)" type="checkbox"/><span class="skipped">0 skipped</span>, <input checked="true" class="filter" data-test-result="failed" hidden="true" name="filter_checkbox" onChange="filterTable(this)" type="checkbox"/><span class="failed">6 failed</span>, <input checked="true" class="filter" data-test-result="error" disabled="true" hidden="true" name="filter_checkbox" onChange="filterTable(this)" type="checkbox"/><span class="error">0 errors</span>, <input checked="true" class="filter" data-test-result="xfailed" disabled="true" hidden="true" name="filter_checkbox" onChange="filterTable(this)" type="checkbox"/><span class="xfailed">0 expected failures</span>, <input checked="true" class="filter" data-test-result="xpassed" disabled="true" hidden="true" name="filter_checkbox" onChange="filterTable(this)" type="checkbox"/><span class="xpassed">0 unexpected passes</span>
+    <h2>Results</h2>
+    <table id="results-table">
+      <thead id="results-table-head">
+        <tr>
+          <th class="sortable result initial-sort" col="result">Result</th>
+          <th class="sortable" col="name">Test</th>
+          <th class="sortable" col="duration">Duration</th>
+          <th class="sortable links" col="links">Links</th></tr>
+        <tr hidden="true" id="not-found-message">
+          <th colspan="4">No results found. Try to check the filters</th></tr></thead>
+      <tbody class="failed results-table-row">
+        <tr>
+          <td class="col-result">Failed</td>
+          <td class="col-name">test_ddt.py::Test_002_DDT_login::test_login_ddt</td>
+          <td class="col-duration">10.10</td>
+          <td class="col-links"></td></tr>
+        <tr>
+          <td class="extra" colspan="4">
+            <div class="log">self = &lt;testCases.test_ddt.Test_002_DDT_login object at 0x0000019BD71A18A0&gt;<br/>setup = &lt;selenium.webdriver.chrome.webdriver.WebDriver (session=&quot;6c24e80e593485ec30bc381a24cd8e9a&quot;)&gt;<br/><br/>    @pytest.mark.regression<br/>    def test_login_ddt(self,setup):<br/>        self.driver = setup<br/>        self.driver.get(self.baseurl)<br/>        # self.driver.maximize_window()<br/>        lst_status = []<br/>        self.obj = Login(self.driver)<br/>&gt;       self.rows=XLUtils.getrowCount(self.path,&quot;Sheet1&quot;)<br/><br/>testCases\test_ddt.py:24: <br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/><br/>file = &#x27;C:\\Users\\SHADAB\\PycharmProjects\\pythonProject\\AIautomation26\\testCases\\TestData\\LoginData.xlsx&#x27;, sheetName = &#x27;Sheet1&#x27;<br/><br/>    def getrowCount(file, sheetName):<br/>        workbook = openpyxl.load_workbook(file)<br/>        sheet = workbook[sheetName]<br/>&gt;       return sheet(sheet.max_row)<br/><span class="error">E       TypeError: &#x27;Worksheet&#x27; object is not callable</span><br/><br/>utilities\XLUtils.py:8: TypeError<br/></div></td></tr></tbody>
+      <tbody class="failed results-table-row">
+        <tr>
+          <td class="col-result">Failed</td>
+          <td class="col-name">test_login.py::Test_001_Login::test_homePageTitle</td>
+          <td class="col-duration">11.74</td>
+          <td class="col-links"></td></tr>
+        <tr>
+          <td class="extra" colspan="4">
+            <div class="log">self = &lt;testCases.test_login.Test_001_Login object at 0x0000019BD71A1D80&gt;<br/>setup = &lt;selenium.webdriver.chrome.webdriver.WebDriver (session=&quot;c6f348bb623ab859182b223ea9c550e4&quot;)&gt;<br/><br/>    @pytest.mark.regression<br/>    def test_homePageTitle(self,setup):<br/>        self.logger.info(&quot;********************* Test_001_Login *********************&quot;)<br/>        self.logger.info(&quot;********************* Verify Home Page Title  *********************&quot;)<br/>    <br/>        self.driver = setup<br/>        self.driver.get(self.baseurl)<br/>        act_title = self.driver.title<br/>        if act_title ==&#x27;Your store. Login&#x27;:<br/>            assert True<br/>            self.driver.close()<br/>            self.logger.info(&quot;********************* Home Page Title Test is Pass *********************&quot;)<br/>    <br/>        else:<br/>            self.driver.save_screenshot(&quot;.\\Screenshots\\&quot;+&quot;test_homePageTitle.png&quot;)<br/>            self.driver.close()<br/>            self.logger.error(&quot;********************* Home Page Title Test is Failed *********************&quot;)<br/>&gt;           assert False<br/><span class="error">E           assert False</span><br/><br/>testCases\test_login.py:29: AssertionError<br/> -------------------------------Captured log call-------------------------------- <br/>INFO     Test_001_Login:test_login.py:14 ********************* Test_001_Login *********************
+INFO     Test_001_Login:test_login.py:15 ********************* Verify Home Page Title  *********************
+ERROR    Test_001_Login:test_login.py:28 ********************* Home Page Title Test is Failed *********************<br/></div></td></tr></tbody>
+      <tbody class="failed results-table-row">
+        <tr>
+          <td class="col-result">Failed</td>
+          <td class="col-name">test_login.py::Test_001_Login::test_login</td>
+          <td class="col-duration">28.40</td>
+          <td class="col-links"></td></tr>
+        <tr>
+          <td class="extra" colspan="4">
+            <div class="log">self = &lt;testCases.test_login.Test_001_Login object at 0x0000019BD71A1DE0&gt;<br/>setup = &lt;selenium.webdriver.chrome.webdriver.WebDriver (session=&quot;9422887f046c05f3da49f95c76e09d4a&quot;)&gt;<br/><br/>    @pytest.mark.sanity<br/>    @pytest.mark.regression<br/>    def test_login(self,setup):<br/>            self.logger.info(&quot;********************* verifying Login Test  *********************&quot;)<br/>            self.driver = setup<br/>            self.driver.get(self.baseurl)<br/>            self.lp =Login(self.driver)<br/>            self.lp.setUsername(self.username)<br/>            self.lp.setPassword(self.password)<br/>            self.lp.ClickLogin()<br/>            act_title =self.driver.title<br/>            if act_title==&quot;Dashboard / nopCommerce administration&quot;:<br/>                assert True<br/>                self.logger.info(&quot;*********************Login Test is Pass *********************&quot;)<br/>                self.driver.close()<br/>    <br/>            else:<br/>                self.driver.save_screenshot(&quot;.\\Screenshots\\&quot; + &quot;test_login.png&quot;)<br/>                self.driver.close()<br/>                self.logger.error(&quot;********************* Login Test is Failed *********************&quot;)<br/>&gt;               assert False<br/><span class="error">E               assert False</span><br/><br/>testCases\test_login.py:51: AssertionError<br/> -------------------------------Captured log call-------------------------------- <br/>INFO     Test_001_Login:test_login.py:34 ********************* verifying Login Test  *********************
+ERROR    Test_001_Login:test_login.py:50 ********************* Login Test is Failed *********************<br/></div></td></tr></tbody>
+      <tbody class="failed results-table-row">
+        <tr>
+          <td class="col-result">Failed</td>
+          <td class="col-name">test_registration.py::Test_003_AddCustomer::test_addcustomer</td>
+          <td class="col-duration">17.38</td>
+          <td class="col-links"></td></tr>
+        <tr>
+          <td class="extra" colspan="4">
+            <div class="log">self = &lt;testCases.test_registration.Test_003_AddCustomer object at 0x0000019BD71A25F0&gt;<br/>setup = &lt;selenium.webdriver.chrome.webdriver.WebDriver (session=&quot;9bd72582e2b83eccd926dc1023944c6a&quot;)&gt;<br/><br/>    @pytest.mark.sanity<br/>    def test_addcustomer(self,setup):<br/>        self.driver = setup<br/>        self.driver.get(self.baseURL)<br/>        self.driver.maximize_window()<br/>        self.obj = Login(self.driver)<br/>    <br/>        self.obj.setUsername(self.username)<br/>        self.obj.setPassword(self.password)<br/>        self.obj.ClickLogin()<br/>    <br/>        self.ob = Registration(self.driver)<br/>&gt;       self.ob.clickoncustomermenu()<br/><br/>testCases\test_registration.py:29: <br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/>pageObjects\addcustomerpage.py:39: in clickoncustomermenu<br/>    self.driver.find_element(By.XPATH,self.Customers_Xpath).click()<br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\webdriver.py:926: in find_element<br/>    return self.execute(Command.FIND_ELEMENT, {&quot;using&quot;: by, &quot;value&quot;: value})[&quot;value&quot;]<br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\webdriver.py:458: in execute<br/>    self.error_handler.check_response(response)<br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/><br/>self = &lt;selenium.webdriver.remote.errorhandler.ErrorHandler object at 0x0000019BD73126B0&gt;<br/>response = {&#x27;status&#x27;: 404, &#x27;value&#x27;: &#x27;{&quot;value&quot;:{&quot;error&quot;:&quot;no such element&quot;,&quot;message&quot;:&quot;no such element: Unable to locate element: {\...7+2257]\\n\\tKERNEL32!BaseThreadInitThunk [0x7ff982d87374+14]\\n\\tntdll!RtlUserThreadStart [0x7ff984c9cc91+21]\\n&quot;}}&#x27;}<br/><br/>    def check_response(self, response: dict[str, Any]) -&gt; None:<br/>        &quot;&quot;&quot;Checks that a JSON response from the WebDriver does not have an<br/>        error.<br/>    <br/>        Args:<br/>            response: The JSON response from the WebDriver server as a dictionary<br/>                object.<br/>    <br/>        Raises:<br/>            WebDriverException: If the response contains an error message.<br/>        &quot;&quot;&quot;<br/>        status = response.get(&quot;status&quot;, None)<br/>        if not status or status == ErrorCode.SUCCESS:<br/>            return<br/>        value = None<br/>        message = response.get(&quot;message&quot;, &quot;&quot;)<br/>        screen: str = response.get(&quot;screen&quot;, &quot;&quot;)<br/>        stacktrace = None<br/>        if isinstance(status, int):<br/>            value_json = response.get(&quot;value&quot;, None)<br/>            if value_json and isinstance(value_json, str):<br/>                try:<br/>                    value = json.loads(value_json)<br/>                    if isinstance(value, dict):<br/>                        if len(value) == 1:<br/>                            value = value[&quot;value&quot;]<br/>                        status = value.get(&quot;error&quot;, None)<br/>                        if not status:<br/>                            status = value.get(&quot;status&quot;, ErrorCode.UNKNOWN_ERROR)<br/>                            message = value.get(&quot;value&quot;) or value.get(&quot;message&quot;)<br/>                            if not isinstance(message, str):<br/>                                value = message<br/>                                message = message.get(&quot;message&quot;) if isinstance(message, dict) else None<br/>                        else:<br/>                            message = value.get(&quot;message&quot;, None)<br/>                except ValueError:<br/>                    pass<br/>    <br/>        exception_class: type[WebDriverException]<br/>        e = ErrorCode()<br/>        error_codes = [item for item in dir(e) if not item.startswith(&quot;__&quot;)]<br/>        for error_code in error_codes:<br/>            error_info = getattr(ErrorCode, error_code)<br/>            if isinstance(error_info, list) and status in error_info:<br/>                exception_class = getattr(ExceptionMapping, error_code, WebDriverException)<br/>                break<br/>        else:<br/>            exception_class = WebDriverException<br/>    <br/>        if not value:<br/>            value = response[&quot;value&quot;]<br/>        if isinstance(value, str):<br/>            raise exception_class(value)<br/>        if message == &quot;&quot; and &quot;message&quot; in value:<br/>            message = value[&quot;message&quot;]<br/>    <br/>        screen = None  # type: ignore[assignment]<br/>        if &quot;screen&quot; in value:<br/>            screen = value[&quot;screen&quot;]<br/>    <br/>        stacktrace = None<br/>        st_value = value.get(&quot;stackTrace&quot;) or value.get(&quot;stacktrace&quot;)<br/>        if st_value:<br/>            if isinstance(st_value, str):<br/>                stacktrace = st_value.split(&quot;\n&quot;)<br/>            else:<br/>                stacktrace = []<br/>                try:<br/>                    for frame in st_value:<br/>                        line = frame.get(&quot;lineNumber&quot;, &quot;&quot;)<br/>                        file = frame.get(&quot;fileName&quot;, &quot;&lt;anonymous&gt;&quot;)<br/>                        if line:<br/>                            file = f&quot;{file}:{line}&quot;<br/>                        meth = frame.get(&quot;methodName&quot;, &quot;&lt;anonymous&gt;&quot;)<br/>                        if &quot;className&quot; in frame:<br/>                            meth = f&quot;{frame[&#x27;className&#x27;]}.{meth}&quot;<br/>                        msg = &quot;    at %s (%s)&quot;<br/>                        msg = msg % (meth, file)<br/>                        stacktrace.append(msg)<br/>                except TypeError:<br/>                    pass<br/>        if exception_class == UnexpectedAlertPresentException:<br/>            alert_text = None<br/>            if &quot;data&quot; in value:<br/>                alert_text = value[&quot;data&quot;].get(&quot;text&quot;)<br/>            elif &quot;alert&quot; in value:<br/>                alert_text = value[&quot;alert&quot;].get(&quot;text&quot;)<br/>            raise exception_class(message, screen, stacktrace, alert_text)  # type: ignore[call-arg]  # mypy is not smart enough here<br/>&gt;       raise exception_class(message, screen, stacktrace)<br/><span class="error">E       selenium.common.exceptions.NoSuchElementException: Message: no such element: Unable to locate element: {&quot;method&quot;:&quot;xpath&quot;,&quot;selector&quot;:&quot;/html/body/div[3]/aside/div/div[4]/div/div/nav/ul/li[4]/a&quot;}</span><br/><span class="error">E         (Session info: chrome=150.0.7871.129); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#nosuchelementexception</span><br/><span class="error">E       Stacktrace:</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b630e45+155a5]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b630ea0+15600]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b18594d]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1e08e9]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1e0bec]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b231437]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b22e01b]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1d2e6c]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1d3d93]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc16a51+5fb1b1]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc110bb+5f581b]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc35e85+61a5e5]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b64dbee+3234e]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b65673c+3ae9c]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b63ac94+1f3f4]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b63ae24+1f584]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b61daf7+2257]</span><br/><span class="error">E       	KERNEL32!BaseThreadInitThunk [0x7ff982d87374+14]</span><br/><span class="error">E       	ntdll!RtlUserThreadStart [0x7ff984c9cc91+21]</span><br/><br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\errorhandler.py:233: NoSuchElementException<br/></div></td></tr></tbody>
+      <tbody class="failed results-table-row">
+        <tr>
+          <td class="col-result">Failed</td>
+          <td class="col-name">test_searchCustomerByEmail.py::Test_SearchCustomerByEmail_004::test_searchCustomerByEmail</td>
+          <td class="col-duration">24.51</td>
+          <td class="col-links"></td></tr>
+        <tr>
+          <td class="extra" colspan="4">
+            <div class="log">self = &lt;testCases.test_searchCustomerByEmail.Test_SearchCustomerByEmail_004 object at 0x0000019BD71A2B60&gt;<br/>setup = &lt;selenium.webdriver.chrome.webdriver.WebDriver (session=&quot;ca093efb58786800f9ccc5a5e29a1489&quot;)&gt;<br/><br/>    @pytest.mark.regression<br/>    def test_searchCustomerByEmail(self, setup):<br/>        self.logger.info(&quot;************* SearchCustomerByEmail_004 **********&quot;)<br/>        self.driver = setup<br/>        self.driver.get(self.baseURL)<br/>        self.driver.maximize_window()<br/>    <br/>        self.lp = Login(self.driver)<br/>        self.lp.setUsername(self.username)<br/>        self.lp.setPassword(self.password)<br/>        self.lp.ClickLogin()<br/>        self.logger.info(&quot;************* Login succesful **********&quot;)<br/>    <br/>        self.logger.info(&quot;******* Starting Search Customer By Email **********&quot;)<br/>    <br/>        self.addcust = Registration(self.driver)<br/>&gt;       self.addcust.clickoncustomermenu()<br/><br/>testCases\test_searchCustomerByEmail.py:32: <br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/>pageObjects\addcustomerpage.py:39: in clickoncustomermenu<br/>    self.driver.find_element(By.XPATH,self.Customers_Xpath).click()<br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\webdriver.py:926: in find_element<br/>    return self.execute(Command.FIND_ELEMENT, {&quot;using&quot;: by, &quot;value&quot;: value})[&quot;value&quot;]<br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\webdriver.py:458: in execute<br/>    self.error_handler.check_response(response)<br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/><br/>self = &lt;selenium.webdriver.remote.errorhandler.ErrorHandler object at 0x0000019BD73A3B20&gt;<br/>response = {&#x27;status&#x27;: 404, &#x27;value&#x27;: &#x27;{&quot;value&quot;:{&quot;error&quot;:&quot;no such element&quot;,&quot;message&quot;:&quot;no such element: Unable to locate element: {\...7+2257]\\n\\tKERNEL32!BaseThreadInitThunk [0x7ff982d87374+14]\\n\\tntdll!RtlUserThreadStart [0x7ff984c9cc91+21]\\n&quot;}}&#x27;}<br/><br/>    def check_response(self, response: dict[str, Any]) -&gt; None:<br/>        &quot;&quot;&quot;Checks that a JSON response from the WebDriver does not have an<br/>        error.<br/>    <br/>        Args:<br/>            response: The JSON response from the WebDriver server as a dictionary<br/>                object.<br/>    <br/>        Raises:<br/>            WebDriverException: If the response contains an error message.<br/>        &quot;&quot;&quot;<br/>        status = response.get(&quot;status&quot;, None)<br/>        if not status or status == ErrorCode.SUCCESS:<br/>            return<br/>        value = None<br/>        message = response.get(&quot;message&quot;, &quot;&quot;)<br/>        screen: str = response.get(&quot;screen&quot;, &quot;&quot;)<br/>        stacktrace = None<br/>        if isinstance(status, int):<br/>            value_json = response.get(&quot;value&quot;, None)<br/>            if value_json and isinstance(value_json, str):<br/>                try:<br/>                    value = json.loads(value_json)<br/>                    if isinstance(value, dict):<br/>                        if len(value) == 1:<br/>                            value = value[&quot;value&quot;]<br/>                        status = value.get(&quot;error&quot;, None)<br/>                        if not status:<br/>                            status = value.get(&quot;status&quot;, ErrorCode.UNKNOWN_ERROR)<br/>                            message = value.get(&quot;value&quot;) or value.get(&quot;message&quot;)<br/>                            if not isinstance(message, str):<br/>                                value = message<br/>                                message = message.get(&quot;message&quot;) if isinstance(message, dict) else None<br/>                        else:<br/>                            message = value.get(&quot;message&quot;, None)<br/>                except ValueError:<br/>                    pass<br/>    <br/>        exception_class: type[WebDriverException]<br/>        e = ErrorCode()<br/>        error_codes = [item for item in dir(e) if not item.startswith(&quot;__&quot;)]<br/>        for error_code in error_codes:<br/>            error_info = getattr(ErrorCode, error_code)<br/>            if isinstance(error_info, list) and status in error_info:<br/>                exception_class = getattr(ExceptionMapping, error_code, WebDriverException)<br/>                break<br/>        else:<br/>            exception_class = WebDriverException<br/>    <br/>        if not value:<br/>            value = response[&quot;value&quot;]<br/>        if isinstance(value, str):<br/>            raise exception_class(value)<br/>        if message == &quot;&quot; and &quot;message&quot; in value:<br/>            message = value[&quot;message&quot;]<br/>    <br/>        screen = None  # type: ignore[assignment]<br/>        if &quot;screen&quot; in value:<br/>            screen = value[&quot;screen&quot;]<br/>    <br/>        stacktrace = None<br/>        st_value = value.get(&quot;stackTrace&quot;) or value.get(&quot;stacktrace&quot;)<br/>        if st_value:<br/>            if isinstance(st_value, str):<br/>                stacktrace = st_value.split(&quot;\n&quot;)<br/>            else:<br/>                stacktrace = []<br/>                try:<br/>                    for frame in st_value:<br/>                        line = frame.get(&quot;lineNumber&quot;, &quot;&quot;)<br/>                        file = frame.get(&quot;fileName&quot;, &quot;&lt;anonymous&gt;&quot;)<br/>                        if line:<br/>                            file = f&quot;{file}:{line}&quot;<br/>                        meth = frame.get(&quot;methodName&quot;, &quot;&lt;anonymous&gt;&quot;)<br/>                        if &quot;className&quot; in frame:<br/>                            meth = f&quot;{frame[&#x27;className&#x27;]}.{meth}&quot;<br/>                        msg = &quot;    at %s (%s)&quot;<br/>                        msg = msg % (meth, file)<br/>                        stacktrace.append(msg)<br/>                except TypeError:<br/>                    pass<br/>        if exception_class == UnexpectedAlertPresentException:<br/>            alert_text = None<br/>            if &quot;data&quot; in value:<br/>                alert_text = value[&quot;data&quot;].get(&quot;text&quot;)<br/>            elif &quot;alert&quot; in value:<br/>                alert_text = value[&quot;alert&quot;].get(&quot;text&quot;)<br/>            raise exception_class(message, screen, stacktrace, alert_text)  # type: ignore[call-arg]  # mypy is not smart enough here<br/>&gt;       raise exception_class(message, screen, stacktrace)<br/><span class="error">E       selenium.common.exceptions.NoSuchElementException: Message: no such element: Unable to locate element: {&quot;method&quot;:&quot;xpath&quot;,&quot;selector&quot;:&quot;/html/body/div[3]/aside/div/div[4]/div/div/nav/ul/li[4]/a&quot;}</span><br/><span class="error">E         (Session info: chrome=150.0.7871.129); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#nosuchelementexception</span><br/><span class="error">E       Stacktrace:</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b630e45+155a5]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b630ea0+15600]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b18594d]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1e08e9]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1e0bec]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b231437]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b22e01b]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1d2e6c]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1d3d93]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc16a51+5fb1b1]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc110bb+5f581b]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc35e85+61a5e5]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b64dbee+3234e]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b65673c+3ae9c]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b63ac94+1f3f4]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b63ae24+1f584]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b61daf7+2257]</span><br/><span class="error">E       	KERNEL32!BaseThreadInitThunk [0x7ff982d87374+14]</span><br/><span class="error">E       	ntdll!RtlUserThreadStart [0x7ff984c9cc91+21]</span><br/><br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\errorhandler.py:233: NoSuchElementException<br/> -------------------------------Captured log call-------------------------------- <br/>INFO     Test_SearchCustomerByEmail_004:test_searchCustomerByEmail.py:18 ************* SearchCustomerByEmail_004 **********
+INFO     Test_SearchCustomerByEmail_004:test_searchCustomerByEmail.py:27 ************* Login succesful **********
+INFO     Test_SearchCustomerByEmail_004:test_searchCustomerByEmail.py:29 ******* Starting Search Customer By Email **********<br/></div></td></tr></tbody>
+      <tbody class="failed results-table-row">
+        <tr>
+          <td class="col-result">Failed</td>
+          <td class="col-name">test_searchCustomerByName.py::Test_SearchCustomerByName_005::test_searchCustomerByName</td>
+          <td class="col-duration">22.16</td>
+          <td class="col-links"></td></tr>
+        <tr>
+          <td class="extra" colspan="4">
+            <div class="log">self = &lt;testCases.test_searchCustomerByName.Test_SearchCustomerByName_005 object at 0x0000019BD71A2F50&gt;<br/>setup = &lt;selenium.webdriver.chrome.webdriver.WebDriver (session=&quot;58a6de13d400c432792513eaaf118a15&quot;)&gt;<br/><br/>    @pytest.mark.regression<br/>    def test_searchCustomerByName(self, setup):<br/>        self.logger.info(&quot;************* SearchCustomerByname_005 **********&quot;)<br/>        self.driver = setup<br/>        self.driver.get(self.baseURL)<br/>        self.driver.maximize_window()<br/>    <br/>        self.lp = Login(self.driver)<br/>        self.lp.setUsername(self.username)<br/>        self.lp.setPassword(self.password)<br/>        self.lp.ClickLogin()<br/>        self.logger.info(&quot;************* Login succesful **********&quot;)<br/>    <br/>        self.logger.info(&quot;******* Starting Search Customer By Name **********&quot;)<br/>    <br/>        self.addcust = Registration(self.driver)<br/>&gt;       self.addcust.clickoncustomermenu()<br/><br/>testCases\test_searchCustomerByName.py:32: <br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/>pageObjects\addcustomerpage.py:39: in clickoncustomermenu<br/>    self.driver.find_element(By.XPATH,self.Customers_Xpath).click()<br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\webdriver.py:926: in find_element<br/>    return self.execute(Command.FIND_ELEMENT, {&quot;using&quot;: by, &quot;value&quot;: value})[&quot;value&quot;]<br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\webdriver.py:458: in execute<br/>    self.error_handler.check_response(response)<br/>_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ <br/><br/>self = &lt;selenium.webdriver.remote.errorhandler.ErrorHandler object at 0x0000019BD7395F00&gt;<br/>response = {&#x27;status&#x27;: 404, &#x27;value&#x27;: &#x27;{&quot;value&quot;:{&quot;error&quot;:&quot;no such element&quot;,&quot;message&quot;:&quot;no such element: Unable to locate element: {\...7+2257]\\n\\tKERNEL32!BaseThreadInitThunk [0x7ff982d87374+14]\\n\\tntdll!RtlUserThreadStart [0x7ff984c9cc91+21]\\n&quot;}}&#x27;}<br/><br/>    def check_response(self, response: dict[str, Any]) -&gt; None:<br/>        &quot;&quot;&quot;Checks that a JSON response from the WebDriver does not have an<br/>        error.<br/>    <br/>        Args:<br/>            response: The JSON response from the WebDriver server as a dictionary<br/>                object.<br/>    <br/>        Raises:<br/>            WebDriverException: If the response contains an error message.<br/>        &quot;&quot;&quot;<br/>        status = response.get(&quot;status&quot;, None)<br/>        if not status or status == ErrorCode.SUCCESS:<br/>            return<br/>        value = None<br/>        message = response.get(&quot;message&quot;, &quot;&quot;)<br/>        screen: str = response.get(&quot;screen&quot;, &quot;&quot;)<br/>        stacktrace = None<br/>        if isinstance(status, int):<br/>            value_json = response.get(&quot;value&quot;, None)<br/>            if value_json and isinstance(value_json, str):<br/>                try:<br/>                    value = json.loads(value_json)<br/>                    if isinstance(value, dict):<br/>                        if len(value) == 1:<br/>                            value = value[&quot;value&quot;]<br/>                        status = value.get(&quot;error&quot;, None)<br/>                        if not status:<br/>                            status = value.get(&quot;status&quot;, ErrorCode.UNKNOWN_ERROR)<br/>                            message = value.get(&quot;value&quot;) or value.get(&quot;message&quot;)<br/>                            if not isinstance(message, str):<br/>                                value = message<br/>                                message = message.get(&quot;message&quot;) if isinstance(message, dict) else None<br/>                        else:<br/>                            message = value.get(&quot;message&quot;, None)<br/>                except ValueError:<br/>                    pass<br/>    <br/>        exception_class: type[WebDriverException]<br/>        e = ErrorCode()<br/>        error_codes = [item for item in dir(e) if not item.startswith(&quot;__&quot;)]<br/>        for error_code in error_codes:<br/>            error_info = getattr(ErrorCode, error_code)<br/>            if isinstance(error_info, list) and status in error_info:<br/>                exception_class = getattr(ExceptionMapping, error_code, WebDriverException)<br/>                break<br/>        else:<br/>            exception_class = WebDriverException<br/>    <br/>        if not value:<br/>            value = response[&quot;value&quot;]<br/>        if isinstance(value, str):<br/>            raise exception_class(value)<br/>        if message == &quot;&quot; and &quot;message&quot; in value:<br/>            message = value[&quot;message&quot;]<br/>    <br/>        screen = None  # type: ignore[assignment]<br/>        if &quot;screen&quot; in value:<br/>            screen = value[&quot;screen&quot;]<br/>    <br/>        stacktrace = None<br/>        st_value = value.get(&quot;stackTrace&quot;) or value.get(&quot;stacktrace&quot;)<br/>        if st_value:<br/>            if isinstance(st_value, str):<br/>                stacktrace = st_value.split(&quot;\n&quot;)<br/>            else:<br/>                stacktrace = []<br/>                try:<br/>                    for frame in st_value:<br/>                        line = frame.get(&quot;lineNumber&quot;, &quot;&quot;)<br/>                        file = frame.get(&quot;fileName&quot;, &quot;&lt;anonymous&gt;&quot;)<br/>                        if line:<br/>                            file = f&quot;{file}:{line}&quot;<br/>                        meth = frame.get(&quot;methodName&quot;, &quot;&lt;anonymous&gt;&quot;)<br/>                        if &quot;className&quot; in frame:<br/>                            meth = f&quot;{frame[&#x27;className&#x27;]}.{meth}&quot;<br/>                        msg = &quot;    at %s (%s)&quot;<br/>                        msg = msg % (meth, file)<br/>                        stacktrace.append(msg)<br/>                except TypeError:<br/>                    pass<br/>        if exception_class == UnexpectedAlertPresentException:<br/>            alert_text = None<br/>            if &quot;data&quot; in value:<br/>                alert_text = value[&quot;data&quot;].get(&quot;text&quot;)<br/>            elif &quot;alert&quot; in value:<br/>                alert_text = value[&quot;alert&quot;].get(&quot;text&quot;)<br/>            raise exception_class(message, screen, stacktrace, alert_text)  # type: ignore[call-arg]  # mypy is not smart enough here<br/>&gt;       raise exception_class(message, screen, stacktrace)<br/><span class="error">E       selenium.common.exceptions.NoSuchElementException: Message: no such element: Unable to locate element: {&quot;method&quot;:&quot;xpath&quot;,&quot;selector&quot;:&quot;/html/body/div[3]/aside/div/div[4]/div/div/nav/ul/li[4]/a&quot;}</span><br/><span class="error">E         (Session info: chrome=150.0.7871.129); For documentation on this error, please visit: https://www.selenium.dev/documentation/webdriver/troubleshooting/errors#nosuchelementexception</span><br/><span class="error">E       Stacktrace:</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b630e45+155a5]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b630ea0+15600]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b18594d]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1e08e9]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1e0bec]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b231437]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b22e01b]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1d2e6c]</span><br/><span class="error">E       	chromedriver!(No symbol) [0x7ff74b1d3d93]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc16a51+5fb1b1]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc110bb+5f581b]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74bc35e85+61a5e5]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b64dbee+3234e]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b65673c+3ae9c]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b63ac94+1f3f4]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b63ae24+1f584]</span><br/><span class="error">E       	chromedriver!GetHandleVerifier [0x7ff74b61daf7+2257]</span><br/><span class="error">E       	KERNEL32!BaseThreadInitThunk [0x7ff982d87374+14]</span><br/><span class="error">E       	ntdll!RtlUserThreadStart [0x7ff984c9cc91+21]</span><br/><br/>..\..\..\appdata\local\programs\python\python310\lib\site-packages\selenium\webdriver\remote\errorhandler.py:233: NoSuchElementException<br/> -------------------------------Captured log call-------------------------------- <br/>INFO     Test_SearchCustomerByName_005:test_searchCustomerByName.py:18 ************* SearchCustomerByname_005 **********
+INFO     Test_SearchCustomerByName_005:test_searchCustomerByName.py:27 ************* Login succesful **********
+INFO     Test_SearchCustomerByName_005:test_searchCustomerByName.py:29 ******* Starting Search Customer By Name **********<br/></div></td></tr></tbody></table></body></html>

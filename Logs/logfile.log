@@ -1,0 +1,33 @@
+2026-07-23 23:59:14,978 :INFO : Test_001_Login :********************* Test_001_Login *********************
+2026-07-23 23:59:14,979 :INFO : Test_001_Login :********************* Verify Home Page Title  *********************
+2026-07-23 23:59:19,019 :ERROR : Test_001_Login :********************* Home Page Title Test is Failed *********************
+2026-07-23 23:59:23,834 :INFO : Test_001_Login :********************* verifying Login Test  *********************
+2026-07-23 23:59:46,373 :ERROR : Test_001_Login :********************* Login Test is Failed *********************
+2026-07-24 00:00:48,229 :INFO : Test_SearchCustomerByEmail_004 :************* SearchCustomerByEmail_004 **********
+2026-07-24 00:00:58,821 :INFO : Test_SearchCustomerByEmail_004 :************* Login succesful **********
+2026-07-24 00:00:58,823 :INFO : Test_SearchCustomerByEmail_004 :******* Starting Search Customer By Email **********
+2026-07-24 00:01:12,744 :INFO : Test_SearchCustomerByName_005 :************* SearchCustomerByname_005 **********
+2026-07-24 00:01:25,230 :INFO : Test_SearchCustomerByName_005 :************* Login succesful **********
+2026-07-24 00:01:25,231 :INFO : Test_SearchCustomerByName_005 :******* Starting Search Customer By Name **********
+2026-07-24 00:08:26,081 :INFO : Test_001_Login :********************* Test_001_Login *********************
+2026-07-24 00:08:26,086 :INFO : Test_001_Login :********************* Verify Home Page Title  *********************
+2026-07-24 00:08:37,324 :ERROR : Test_001_Login :********************* Home Page Title Test is Failed *********************
+2026-07-24 00:08:41,098 :INFO : Test_001_Login :********************* verifying Login Test  *********************
+2026-07-24 00:08:53,294 :ERROR : Test_001_Login :********************* Login Test is Failed *********************
+2026-07-24 00:09:13,900 :INFO : Test_SearchCustomerByEmail_004 :************* SearchCustomerByEmail_004 **********
+2026-07-24 00:09:24,339 :INFO : Test_SearchCustomerByEmail_004 :************* Login succesful **********
+2026-07-24 00:09:24,340 :INFO : Test_SearchCustomerByEmail_004 :******* Starting Search Customer By Email **********
+2026-07-24 00:09:33,925 :INFO : Test_SearchCustomerByName_005 :************* SearchCustomerByname_005 **********
+2026-07-24 00:09:48,158 :INFO : Test_SearchCustomerByName_005 :************* Login succesful **********
+2026-07-24 00:09:48,159 :INFO : Test_SearchCustomerByName_005 :******* Starting Search Customer By Name **********
+2026-07-24 00:16:56,629 :INFO : Test_001_Login :********************* Test_001_Login *********************
+2026-07-24 00:16:56,633 :INFO : Test_001_Login :********************* Verify Home Page Title  *********************
+2026-07-24 00:17:02,895 :ERROR : Test_001_Login :********************* Home Page Title Test is Failed *********************
+2026-07-24 00:17:17,971 :INFO : Test_001_Login :********************* verifying Login Test  *********************
+2026-07-24 00:17:31,312 :ERROR : Test_001_Login :********************* Login Test is Failed *********************
+2026-07-24 00:17:53,301 :INFO : Test_SearchCustomerByEmail_004 :************* SearchCustomerByEmail_004 **********
+2026-07-24 00:18:02,247 :INFO : Test_SearchCustomerByEmail_004 :************* Login succesful **********
+2026-07-24 00:18:02,247 :INFO : Test_SearchCustomerByEmail_004 :******* Starting Search Customer By Email **********
+2026-07-24 00:18:19,999 :INFO : Test_SearchCustomerByName_005 :************* SearchCustomerByname_005 **********
+2026-07-24 00:18:36,157 :INFO : Test_SearchCustomerByName_005 :************* Login succesful **********
+2026-07-24 00:18:36,158 :INFO : Test_SearchCustomerByName_005 :******* Starting Search Customer By Name **********
